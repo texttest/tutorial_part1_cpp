@@ -24,63 +24,69 @@ Working notes for the port. Not part of the tutorial itself: delete before publi
 - **No external dependencies**, except miniz for zip in Log Dump (fetched by CMake, see the decisions).
 - Available on this machine: Apple clang 16, CMake 4.5, Ninja, `texttest`/`texttestc` in `~/.local/bin`.
 
-## How TextTest runs the programs (to verify in a scratch project, step 1)
+## How TextTest runs the programs (tested on macOS, 2026-12-02)
 
-Plan: a single build tree at the repo root, `build/`, with every executable placed in `build/bin/`:
+A single CMake project at the repo root. Every executable goes in `build/bin/` **in the source tree**, whatever the build folder:
 
 ```
 # CMakeLists.txt at the root
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-# and the same for each CMAKE_RUNTIME_OUTPUT_DIRECTORY_<CONFIG>, so that Visual Studio/Xcode don't add Debug/
+set(TUTORIAL_BIN_DIR ${CMAKE_CURRENT_SOURCE_DIR}/build/bin)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${TUTORIAL_BIN_DIR})
+# ...and CMAKE_RUNTIME_OUTPUT_DIRECTORY_<CONFIG> for Debug, Release, RelWithDebInfo, MinSizeRel
 
 # config.hello
 executable:${TEXTTEST_ROOT}/../../../build/bin/hello_world
 ```
 
-- This is the equivalent of C#'s `artifacts` folder: one known path, wherever the student builds from.
+- It's the source dir, not `CMAKE_BINARY_DIR`, because CLion builds in `cmake-build-debug` by default: the programs still land where TextTest looks.
+- Checked with Ninja Multi-Config that the per-config setting stops `bin/Release/`. The Xcode generator doesn't work on this machine, so it wasn't tried.
 - No `interpreter:` is needed: the programs are native executables.
-- **To check: Windows.** The file is `hello_world.exe` there. Does TextTest find `…/hello_world` without the `.exe`? If not, we need a per-OS config entry, or to tell Windows students to edit the path.
-- If the executable isn't built yet, TextTest reports that it doesn't exist (as in C#). That's acceptable.
-- **Rejected alternative: a build folder per exercise.** It's simpler to explain, but the IDEs open the root `CMakeLists.txt`, and their build would land somewhere else.
+- If the executable isn't built yet, TextTest reports that it doesn't exist (as in C#).
+- **Open: Windows.** TextTest checks an absolute `executable` with `os.path.isfile` (`texttestlib/default/__init__.py`, `checkExecutableExists`), so `…/hello_world` without `.exe` will be reported missing on Windows. Not tested on Windows. Possible fixes:
+  - a POST_BUILD copy of each `.exe` without the extension, on Windows only. Windows' `CreateProcess` adds `.exe` when running it, but that's untested too;
+  - or tell Windows students to add `.exe` in each config file.
 
 ## Repo layout
 
 ```
-README.md  LICENSE  .gitignore  .gitattributes
-CMakeLists.txt            # C++17, output to build/bin, add_subdirectory for each exercise,
-                          # enable_testing(), and the texttest helper (below)
-CMakePresets.json         # "default": no generator set, Debug, binaryDir build/, warnings on
-cmake/TextTest.cmake      # add_texttest(<app> <suite dir> DEPENDS <targets>)
+README.md  LICENSE  .gitignore  .gitattributes  PORTING_PLAN.md
+CMakeLists.txt            # C and C++17, output to build/bin, warnings, add_subdirectory for each exercise
+CMakePresets.json         # "default": no generator set, Debug, binaryDir build/; build and test presets
+cmake/TextTest.cmake      # add_texttest(<exercise> <app>): a CTest test that runs the suite
+cmake/RunTextTest.cmake   # runs texttestc with stdin from the null device (see below)
 hello_world/
-  README.md
-  CMakeLists.txt          # add_executable(hello_world src/hello.cpp) + add_texttest(hello …)
+  README.md  CMakeLists.txt
   src/hello.cpp
   test/texttest/{config.hello, testsuite.hello}
+minesweeper/src/{minesweeper.cpp, minefield.*, minefield_reader.*, log.*}
 log_dump/
+  CMakeLists.txt          # FetchContent of miniz 3.1.2 (URL + SHA256), built without our warning flags
   src/log_dump.cpp   test/read_dump.cpp   test/texttest/
 supermarket_receipt/
   src/*.h *.cpp                    # the model, as a static library
-  src/exercise0..6/*.h|*.cpp       # buggy variants
-  test/{test_rig.cpp, FakeCatalog.*, ReceiptPrinter.*}
+  src/exercise0..6/*.cpp           # buggy variants: only .cpp files, so headers never need swapping
+  test/{test_rig.cpp, csv_file.*, fake_catalog.*, receipt_printer.*}
   test/texttest/{config.sr, *.csv}
 ```
 
-- Executable names are snake_case, the folder names: `hello_world`, `credit_card_validator`, `acme_service`, `minesweeper`, `log_dump`, `read_dump`, `search_replace`, `supermarket_test_rig`.
-- Code is in a namespace, e.g. `texttest::tutorial::minesweeper`.
+- Executable names are snake_case: `hello_world`, `credit_card_validator`, `acme_service`, `minesweeper`, `log_dump`, `read_dump`, `search_replace`, `supermarket_test_rig`.
+- File names are snake_case in every exercise, including the supermarket's, rather than the kata's `Product.h`. Classes are PascalCase and methods camelCase, as in Java and the kata.
+- Single-file programs keep their helpers in an anonymous namespace. Minesweeper's code is in `namespace minesweeper`, and the supermarket's in `namespace supermarket`.
 
 ## Student commands
 
 | Java | C++ |
 |---|---|
 | (once) | `cmake --preset default` in the repo root, to configure |
-| `../gradlew classes` / `testClasses` / `testRig` | `cmake --build ../build --target hello_world` from the exercise folder, or `cmake --build --preset default` at the root to build everything |
+| `../gradlew classes` / `testClasses` / `testRig` | `cmake --build ../build` from the exercise folder (it builds everything, which is quick) |
 | `../gradlew -q run --args=…` | `../build/bin/credit_card_validator 79927398713` |
-| `../gradlew testRig -Pexercise=3` | `cmake --preset default -DEXERCISE=3`, then build. Back to normal with `-DEXERCISE=` (a cache variable: it stays set until you clear it) |
-| `../gradlew texttest` | `ctest --test-dir ../build -R hello_world --output-on-failure`, or `ctest --preset default` for everything |
+| `../gradlew testRig -Pexercise=3` | `cmake ../build -DEXERCISE=3`, then `cmake --build ../build`. Back to normal with `cmake ../build -DEXERCISE=` |
+| `../gradlew texttest` | `ctest --test-dir ../build -R hello_world --output-on-failure`, or `ctest --preset default` at the root for everything |
 
-- **TextTest as CTest tests.** `add_texttest` does `add_test(NAME <exercise> COMMAND texttestc -d <suite> -a <app> -con)`. This is the idiomatic C++ equivalent of Gradle's `texttest` task.
-- `texttestc` exits 1 when tests fail. **To check:** that CTest gives it no terminal stdin, so it doesn't hang at the "Approve?" prompt. If it does hang, run it through a small wrapper with stdin from the null device.
-- CTest doesn't build first. So the README says "build, then ctest", or we add a `texttest` custom target that depends on the programs.
+- **TextTest as CTest tests.** `add_texttest` adds a test named after the exercise folder.
+- **CTest hangs on a failing test if it runs `texttestc` directly.** It passes its own stdin through, so `texttestc` waits at "Approve?". So the test runs `cmake -P cmake/RunTextTest.cmake`, which runs `texttestc` with `INPUT_FILE` set to `/dev/null` (`NUL` on Windows) and fails if it exits non-zero.
+- CTest doesn't build first, so the README says to build, then run `ctest`.
+- `cmake -B ../build` can't be used from an exercise folder to reconfigure: without `-S`, it takes the current folder as the source. `cmake ../build` (an existing build tree) works from anywhere.
 
 ## Things C++ changes, and how to handle them
 
@@ -100,13 +106,20 @@ supermarket_receipt/
 5. **Translation details:**
    - **ACME:** `std::this_thread::sleep_for`. For the process id, `getpid()` (`_getpid()` from `<process.h>` on Windows, behind `#ifdef _WIN32`).
    - **Credit Card Validator:** `main` returns 1 where Java calls `System.exit(1)`.
-   - **Search and Replace:** read and write with `std::filesystem` and fstreams. Run `diff` with `std::system` after `std::cout.flush()`, so the output stays in order, with the paths quoted. Replace the file with `std::filesystem::rename`, but on Windows rename fails if the target exists: remove it first. Java also needs `diff` on the PATH, so Windows is no worse than Java.
+   - **Search and Replace:**
+     - read and write the file in binary mode, so its line endings are kept, as Java does;
+     - run `diff` with `std::system` after `std::cout.flush()`, with the paths in double quotes;
+     - replace the file with `std::filesystem::rename`, which the standard says replaces an existing file, on Windows too;
+     - an empty search string matches before each character and at the end, as in Java, instead of looping forever.
+
+     Java also needs `diff` on the PATH, so Windows is no worse than Java.
    - **Log Dump:** for the home directory, `HOME`, else `USERPROFILE`. Zip with miniz (`mz_zip_writer_*` / `mz_zip_reader_*`).
    - **Supermarket:**
-     - objects by value or `std::shared_ptr`, no raw `new`;
-     - `std::map` for the catalog, not `unordered_map`, so the order of discounts is predictable;
+     - objects by value, with no pointers or `new`. The `Teller` holds a reference to the catalog;
+     - `std::map` keyed by `Product` (ordered by name, then unit), not `unordered_map`, so the order of discounts is predictable;
+     - offer arguments in descriptions are printed with default stream formatting (`10`, `0.99`), not `std::to_string`;
      - `enum class` + a parse function for `ProductUnit`/`SpecialOfferType` in the rig (Java's `valueOf`).
-   - **Supermarket exercise0:** `Math.floorDiv(100, 0)` → integer division by zero is undefined behaviour in C++. It traps (SIGFPE) on x86, but returns 0 on arm64! So it needs an explicit `throw std::domain_error`, or some other bug with the same effect on the receipt. Check what the Java bug is meant to show before choosing.
+   - **Supermarket exercise0/1:** Java's `Math.floorDiv(100, 0)` can't be translated directly: integer division by zero is undefined behaviour in C++. It traps (SIGFPE) on x86, but returns 0 on arm64. So the variant adds a small `divide(int, int)` that throws `std::domain_error("/ by zero")` (Java's message), and calls `divide(100, 0)`.
 6. **Line endings.** Open files in text mode, and write `\n`. On Windows stdout turns that into CRLF; TextTest copes, as with Java/C#.
 
 ## Order of work (one commit per exercise)
@@ -144,13 +157,30 @@ Answered by Emily on 2026-12-02:
 
 ## Progress
 
-- [ ] 1. Scaffolding
-- [ ] 2. Hello World
-- [ ] 3a. Credit Card Validator
-- [ ] 3b. ACME startup
-- [ ] 3c. Minesweeper
-- [ ] 3d. Log Dump
-- [ ] 3e. Search and Replace
-- [ ] 4. Supermarket Receipt
-- [ ] 5. `with_tests` branch
-- [ ] 6. Warnings pass
+- [x] 1. Scaffolding
+- [x] 2. Hello World
+- [x] 3a. Credit Card Validator
+- [x] 3b. ACME startup
+- [x] 3c. Minesweeper
+- [x] 3d. Log Dump
+- [x] 3e. Search and Replace
+- [x] 4. Supermarket Receipt
+- [x] 5. `with_tests` branch
+- [x] 6. Warnings pass (clang only)
+- [ ] 7. Cross-platform check
+
+Steps 1–6 done on 2026-12-02, as local commits only (nothing pushed): 9 on `main` (this file is in the first and the last), 7 more on `with_tests`.
+
+## What was found along the way
+
+- Before writing the tests, every program was compared with the Java one on the same inputs:
+  - Credit Card Validator, Minesweeper (output, help and log, ignoring the milliseconds), Log Dump (stderr and the archive's contents) and 9 Search and Replace scenarios gave identical output;
+  - the two zip files can be read by each other's `read_dump`/`ReadDump`.
+- All 27 of Java's sample tests pass in C++ with Java's approved output, except the same two receipts as C#. Their C++ output is identical to C#'s approved files, and is approved as C++'s own:
+  - `percent_discount`: `10% off`, where Java prints `10.0% off`;
+  - `loose_weight_product`: `0.99`, where Java's `%.2f` rounds 0.995 up to `1.00`.
+- `ctest --preset default` runs all seven suites in about 9 s, and passes.
+- The sample tests catch every supermarket variant: `exercise1` crashes (`percent_discount`: exit code, stderr, stdout), and the others give different receipts. The build has 0 warnings for every variant.
+- Once, on the first run, `ReplaceInOneFile` failed with "missing results for edited_fish". It then passed 21 times in a row, alone and with the rest of the suite. Cause unknown; worth watching.
+- miniz is compiled with the target's `COMPILE_OPTIONS` cleared, so it doesn't add warnings of its own to the build.
+- Not checked: Windows (see the `.exe` problem above), Linux/GCC, MSVC, the Xcode generator.
