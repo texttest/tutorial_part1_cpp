@@ -52,6 +52,8 @@ You can also open this folder in an IDE that understands CMake, such as CLion, V
 
 On Windows, use `\` instead of `/` in the commands, e.g. `..\build\bin\hello_world`.
 
+On Windows, the programs' names end in `.exe`, and TextTest needs the whole name. Before you start an exercise, edit its config file in `test/texttest`, and add `.exe` to the end of the `executable` line, e.g. `executable:${TEXTTEST_ROOT}/../../../build/bin/hello_world.exe`.
+
 ## Sample solutions
 
 The branch `with_tests` has sample solutions: the same exercises, with tests. To see what a solution adds to an exercise, compare the branches, e.g.:

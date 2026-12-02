@@ -42,9 +42,7 @@ executable:${TEXTTEST_ROOT}/../../../build/bin/hello_world
 - Checked with Ninja Multi-Config that the per-config setting stops `bin/Release/`. The Xcode generator doesn't work on this machine, so it wasn't tried.
 - No `interpreter:` is needed: the programs are native executables.
 - If the executable isn't built yet, TextTest reports that it doesn't exist (as in C#).
-- **Open: Windows.** TextTest checks an absolute `executable` with `os.path.isfile` (`texttestlib/default/__init__.py`, `checkExecutableExists`), so `…/hello_world` without `.exe` will be reported missing on Windows. Not tested on Windows. Possible fixes:
-  - a POST_BUILD copy of each `.exe` without the extension, on Windows only. Windows' `CreateProcess` adds `.exe` when running it, but that's untested too;
-  - or tell Windows students to add `.exe` in each config file.
+- **Windows:** TextTest checks an absolute `executable` with `os.path.isfile` (`texttestlib/default/__init__.py`, `checkExecutableExists`), so `…/hello_world` without `.exe` will be reported missing on Windows. Decision (below): the top-level README tells Windows students to add `.exe` in each config file, and each config has a comment saying so next to the `executable` line. Not tested on Windows.
 
 ## Repo layout
 
@@ -155,6 +153,12 @@ Answered by Emily on 2026-12-02:
 - **`with_tests` branch:** port it now, as part of this work (step 5).
 - **CI:** none, to match Java and C#. Windows and Linux will be checked by hand, if at all.
 
+Answered by Emily later on 2026-12-02, after the port:
+
+- **Windows `.exe`:** a README instruction to add `.exe` to the `executable` line of each config file, rather than an extensionless copy of each program made by CMake.
+- **The one-off `ReplaceInOneFile` failure:** leave it noted below, and watch for it.
+- **Publishing:** keep everything local for now, for Emily to review. There's no git remote.
+
 ## Progress
 
 - [x] 1. Scaffolding
@@ -169,7 +173,7 @@ Answered by Emily on 2026-12-02:
 - [x] 6. Warnings pass (clang only)
 - [ ] 7. Cross-platform check
 
-Steps 1–6 done on 2026-12-02, as local commits only (nothing pushed): 9 on `main` (this file is in the first and the last), 7 more on `with_tests`.
+Steps 1–6 done on 2026-12-02, as local commits only (nothing pushed): 10 on `main` (this file is in the first and the last two), 7 more on `with_tests`.
 
 ## What was found along the way
 
@@ -183,4 +187,4 @@ Steps 1–6 done on 2026-12-02, as local commits only (nothing pushed): 9 on `ma
 - The sample tests catch every supermarket variant: `exercise1` crashes (`percent_discount`: exit code, stderr, stdout), and the others give different receipts. The build has 0 warnings for every variant.
 - Once, on the first run, `ReplaceInOneFile` failed with "missing results for edited_fish". It then passed 21 times in a row, alone and with the rest of the suite. Cause unknown; worth watching.
 - miniz is compiled with the target's `COMPILE_OPTIONS` cleared, so it doesn't add warnings of its own to the build.
-- Not checked: Windows (see the `.exe` problem above), Linux/GCC, MSVC, the Xcode generator.
+- Not checked: Windows (including the `.exe` instruction), Linux/GCC, MSVC, the Xcode generator.
