@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
-project(TextTestTutorial LANGUAGES CXX)
+# C as well as C++, for miniz, the zip library that Log Dump uses
+project(TextTestTutorial LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,3 +29,4 @@ add_subdirectory(hello_world)
 add_subdirectory(credit_card_validator)
 add_subdirectory(acme_startup)
 add_subdirectory(minesweeper)
+add_subdirectory(log_dump)
