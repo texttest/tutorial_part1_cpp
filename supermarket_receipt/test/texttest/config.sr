@@ -1,0 +1,15 @@
+# The System Under Test: the program CMake built, in build/bin at the top of the tutorial.
+# Build it first: 'cmake --build ../build' in the supermarket_receipt folder
+executable:${TEXTTEST_ROOT}/../../../build/bin/supermarket_test_rig
+
+# Naming scheme to use for files for stdin,stdout and stderr
+filename_convention_scheme:standard
+
+# Expanded name to use for application
+full_name:Supermarket Receipt
+
+# The test rig reads these from its working directory. TextTest copies the
+# nearest one it finds: in the test's own folder first, then up to this folder.
+copy_test_path:catalog.csv
+copy_test_path:offers.csv
+copy_test_path:cart.csv
