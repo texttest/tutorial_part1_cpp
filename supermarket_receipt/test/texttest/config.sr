@@ -14,3 +14,9 @@ full_name:Supermarket Receipt
 copy_test_path:catalog.csv
 copy_test_path:offers.csv
 copy_test_path:cart.csv
+
+# The test rig reads these from its working directory. TextTest copies the
+# nearest one it finds: in the test's own folder first, then up to this folder.
+copy_test_path:catalog.csv
+copy_test_path:offers.csv
+copy_test_path:cart.csv
