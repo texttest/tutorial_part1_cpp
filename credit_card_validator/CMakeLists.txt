@@ -1,0 +1,2 @@
+add_executable(credit_card_validator src/credit_card_validator.cpp)
+add_texttest(credit_card_validator validator)
