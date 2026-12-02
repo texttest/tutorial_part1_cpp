@@ -8,3 +8,17 @@ filename_convention_scheme:standard
 
 # Expanded name to use for application
 full_name:Search and Replace
+
+# Each test edits its own copy of fish.txt, in its sandbox
+copy_test_path:fish.txt
+
+[collate_file]
+edited_fish:fish.txt
+[end]
+
+[run_dependent_text]
+stdout:(running at ).*${REPLACE running at <date>}
+stdout:{INTERNAL writedir}{REPLACE <sandbox>}
+# Windows path separators, so results approved on Windows also pass on macOS and Linux
+stdout:\\{REPLACE /}
+[end]

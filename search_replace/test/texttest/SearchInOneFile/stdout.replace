@@ -1,0 +1,9 @@
+SearchReplace running at 02Dec09:00:00
+Replacing 'dog' with 'cat'
+Replacing in /home/student/.texttest/tmp/replace.02Dec090000.12345/replace/SearchInOneFile/fish.txt
+1c1
+< dogfish
+---
+> catfish
+OK to commit?
+Not editing the file.
