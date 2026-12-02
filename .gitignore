@@ -1,0 +1,27 @@
+# IDEs
+**/.idea
+**/.vs
+**/.vscode
+*.iml
+
+# TextTest
+**/*.received.*
+
+# macOS
+**/.DS_Store
+
+# CMake build output: the command line, CLion and Visual Studio
+build/
+cmake-build-*/
+out/
+CMakeUserPresets.json
+
+# pyenv
+.python-version
+venv
+.venv
+
+# Program output, when run by hand
+minesweeper.log
+logs.zip
+*.txt.new
