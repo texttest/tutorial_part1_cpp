@@ -24,3 +24,4 @@ endif()
 
 enable_testing()
 include(cmake/TextTest.cmake)
+add_subdirectory(hello_world)
